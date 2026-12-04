@@ -1,4 +1,5 @@
 import { SeedFormat, SeedHashMatrix } from "~/types"
+import type { SetStoreFunction } from "solid-js/store"
 
 export interface UploadSeedOptions {
   formats: SeedFormat[]
@@ -29,6 +30,9 @@ export interface UploadFileProps {
   speed: number
   status: Status
   msg?: string
+  // 115 POST has no readable transport progress. Retry only reconciles status.
+  indeterminate?: boolean
+  cancel?: () => void
 }
 export const StatusBadge = {
   pending: "neutral",
@@ -39,6 +43,18 @@ export const StatusBadge = {
   error: "danger",
 } as const
 export type SetUpload = (key: keyof UploadFileProps, value: any) => void
+export const setUploadValue = (
+  setter: SetStoreFunction<{ uploads: UploadFileProps[] }>,
+  path: string,
+  key: keyof UploadFileProps,
+  value: any,
+) =>
+  setter(
+    "uploads",
+    (upload) => upload.path === path,
+    key,
+    () => value,
+  )
 export type Upload = (
   uploadPath: string,
   file: File,

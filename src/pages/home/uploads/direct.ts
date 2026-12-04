@@ -1,5 +1,51 @@
 import { Upload, SetUpload } from "./types"
 import { r, pathDir } from "~/utils"
+import { calculateHash } from "./util"
+import { upload115Post, type PostState } from "./post"
+
+export const Post115Upload: Upload = async (
+  uploadPath,
+  file,
+  setUpload,
+  _asTask,
+  _overwrite,
+  _rapid,
+  seedOptions,
+) => {
+  if (seedOptions?.formats.length)
+    throw new Error(
+      "115 POST does not support sidecar generation; no proxy fallback",
+    )
+  return upload115Post(uploadPath, file, setUpload, {
+    hash: (blob, progress) =>
+      calculateHash(
+        blob instanceof File ? blob : new File([blob], "hash-range"),
+        progress,
+      ),
+    control: async (request) => {
+      try {
+        const response = await r.post<
+          unknown,
+          { code: number; data: PostState }
+        >(
+          "/fs/get_direct_upload_info",
+          { ...request, path: encodeURIComponent(request.path) },
+          {
+            headers: { Overwrite: false },
+            timeout: 30000,
+          },
+        )
+        if (response.code !== 200 || !response.data)
+          throw new Error("control refused")
+        return response.data as PostState
+      } catch {
+        throw new Error(
+          "115 control failed; check session status before retrying",
+        )
+      }
+    },
+  })
+}
 
 // Create a speed calculator using closure
 function createSpeedCalculator(throttleMs = 500) {

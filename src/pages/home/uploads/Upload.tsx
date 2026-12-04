@@ -25,10 +25,10 @@ import {
 import { getFileSize, notify, pathJoin } from "~/utils"
 import { asyncPool } from "~/utils/async_pool"
 import { createStore } from "solid-js/store"
-import { UploadFileProps, StatusBadge } from "./types"
+import { UploadFileProps, StatusBadge, setUploadValue } from "./types"
 import { File2Upload, traverseFileTree } from "./util"
 import { SelectWrapper } from "~/components"
-import { getUploads } from "./uploads"
+import { getUploads, getEffectiveUploader } from "./uploads"
 import { SeedFormat, SeedHashAlgorithm, SeedHashMatrix } from "~/types"
 
 const UploadFile = (props: UploadFileProps & { onRetry?: () => void }) => {
@@ -57,7 +57,9 @@ const UploadFile = (props: UploadFileProps & { onRetry?: () => void }) => {
           <Badge colorScheme={StatusBadge[props.status]}>
             {t(`home.upload.${props.status}`)}
           </Badge>
-          <Text>{getFileSize(props.speed)}/s</Text>
+          <Show when={!props.indeterminate}>
+            <Text>{getFileSize(props.speed)}/s</Text>
+          </Show>
         </HStack>
         <HStack spacing="$2">
           <Show when={props.status === "error" && props.onRetry}>
@@ -70,11 +72,17 @@ const UploadFile = (props: UploadFileProps & { onRetry?: () => void }) => {
               {t("home.upload.retry")}
             </Button>
           </Show>
+          <Show when={props.cancel}>
+            <Button compact size="xs" onClick={() => props.cancel?.()}>
+              Cancel / check 115
+            </Button>
+          </Show>
           <Text color="$neutral11">{getFileSize(props.size)}</Text>
         </HStack>
       </HStack>
       <Progress
         w="$full"
+        indeterminate={props.indeterminate}
         trackColor="$info3"
         rounded="$full"
         value={props.progress}
@@ -131,7 +139,7 @@ const Upload = () => {
     setTimeout(() => refresh(undefined, true), 5000)
   }
   const setUpload = (path: string, key: keyof UploadFileProps, value: any) => {
-    setUploadFiles("uploads", (upload) => upload.path === path, key, value)
+    setUploadValue(setUploadFiles, path, key, value)
   }
 
   // All upload methods are available by default
@@ -140,11 +148,11 @@ const Upload = () => {
   // multipart sessions are synchronous pipelines with their own progress and
   // retry semantics; "add as task" does not apply to them
   const effectiveUploader = () =>
-    sidecars().length
-      ? uploaders.find((uploader) => uploader.name === "Stream")!
-      : curUploader()
+    getEffectiveUploader(uploaders, curUploader(), sidecars().length > 0)
   const asTaskUnsupported = () =>
-    sidecars().length > 0 || effectiveUploader()?.name === "Multipart"
+    sidecars().length > 0 ||
+    effectiveUploader()?.name === "Multipart" ||
+    effectiveUploader()?.name === "115 POST (64 MiB)"
   const retryFile = (path: string) => {
     const file = fileMap.get(path)
     if (!file) return

@@ -1,7 +1,7 @@
 import { getSettingBool, objStore } from "~/store"
 import { FormUpload } from "./form"
 import { StreamUpload } from "./stream"
-import { HttpDirectUpload } from "./direct"
+import { HttpDirectUpload, Post115Upload } from "./direct"
 import { MultipartUpload } from "./multipart"
 import { Upload } from "./types"
 
@@ -17,6 +17,11 @@ type Uploader = {
 // 同一 API 契约；后端实现可不同（TS 内部桥接到会话分片）。后端对不支持分片
 // 的存储返回 data:null，前端 multipart 自动回退到流式上传。
 const AllUploads: Uploader[] = [
+  {
+    name: "115 POST (64 MiB)",
+    upload: Post115Upload,
+    available: () => objStore.direct_upload_tools?.includes("115Post") || false,
+  },
   {
     name: "Multipart",
     upload: MultipartUpload,
@@ -44,3 +49,12 @@ const AllUploads: Uploader[] = [
 export const getUploads = (): Pick<Uploader, "name" | "upload">[] => {
   return AllUploads.filter((u) => u.available())
 }
+
+export const getEffectiveUploader = (
+  uploaders: Pick<Uploader, "name" | "upload">[],
+  current: Pick<Uploader, "name" | "upload">,
+  sidecars: boolean,
+) =>
+  sidecars && current.name !== "115 POST (64 MiB)"
+    ? uploaders.find((u) => u.name === "Stream")!
+    : current
