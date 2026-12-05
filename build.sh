@@ -150,6 +150,12 @@ build_project() {
         fetch_i18n_from_release "edge" || true
     fi
 
+    # Fork gate: a build without the fetched languages is a broken build; fail loudly
+    if [ ! -d src/lang/zh-CN ]; then
+        log_error "i18n fetch failed: src/lang/zh-CN missing; refusing to build an en-only dist"
+        exit 1
+    fi
+
     # Always generate entry.ts and fill missing translation files for all languages
     log_info "Running i18n build script to generate entry.ts..."
     node ./scripts/i18n.mjs
