@@ -26,26 +26,23 @@ export const Post115Upload: Upload = async (
         progress,
       ),
     control: async (request) => {
-      try {
-        const response = await r.post<
-          unknown,
-          { code: number; data: PostState }
-        >(
-          "/fs/get_direct_upload_info",
-          { ...request, path: encodeURIComponent(request.path) },
-          {
-            headers: { Overwrite: false },
-            timeout: 30000,
-          },
-        )
-        if (response.code !== 200 || !response.data)
-          throw new Error("control refused")
-        return response.data as PostState
-      } catch {
+      const response = await r.post<
+        unknown,
+        { code: number; message?: string; data: PostState }
+      >(
+        "/fs/get_direct_upload_info",
+        { ...request, path: encodeURIComponent(request.path) },
+        {
+          headers: { Overwrite: false },
+          timeout: 30000,
+        },
+      )
+      if (response.code !== 200 || !response.data)
+        // Surface the server's real reason instead of a generic refusal.
         throw new Error(
-          "115 control failed; check session status before retrying",
+          response.message || "115 control refused",
         )
-      }
+      return response.data as PostState
     },
   })
 }

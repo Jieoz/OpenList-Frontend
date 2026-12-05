@@ -319,7 +319,7 @@
     "cancel": "取消",
     "sidecars": "產生傳輸種子附屬檔案",
     "sidecars_hint": "附屬檔案預設為停用，並會在每次上傳完成後產生。",
-    "post_limit": "115 直傳為一次性 POST、不支援斷點續傳，單檔支援 1 位元組至 4 GiB。更大的檔案請使用 115 官方用戶端上傳；本站不會將大檔案轉為伺服器中轉。",
+    "post_limit": "115 直傳支援 1 位元組到 4 GiB 的單檔案；傳輸停滯時最多兩次以新憑證重試。更大的檔案請使用 115 官方用戶端；本站不會經伺服器中轉。",
     "post_sidecars": "115 POST 上傳不支援產生傳輸種子附屬檔案；不做代理回退",
     "post_uploading": "正在直傳 115 儲存：檔案由瀏覽器直接送往 115，不經過本站伺服器。瀏覽器安全機制下無法顯示傳輸百分比，請保持頁面開啟；完成後會自動向 115 驗證結果。",
     "post_confirming": "正在向 115 驗證上傳結果（無傳輸百分比）…",
@@ -327,7 +327,9 @@
     "post_cancelled": "上傳初始化前已取消",
     "post_prepare_failed": "115 預檢失敗，上傳未開始；預檢可重試。",
     "post_invalid_challenge": "115 挑戰區間無效",
-    "post_invalid_capability": "115 直傳能力資料無效"
+    "post_invalid_capability": "115 直傳能力資料無效",
+    "post_stall_retry": "115 直傳停滯，正在以新憑證重試（{n}/2）……",
+    "post_stall_failed": "115 直傳持續停滯（{n} 次嘗試）。瀏覽器未能及時把檔案推送至 {host}。如開啟了代理，請將 *.aliyuncs.com 設為直連後重試。"
   },
   "local_settings": {
     "aria2_rpc_url": "Aria2 RPC 鏈接",

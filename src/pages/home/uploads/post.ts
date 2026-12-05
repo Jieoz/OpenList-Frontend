@@ -10,6 +10,7 @@ export interface PostState {
     | "unconfirmed"
   session: string
   expires: number
+  deadline?: number
   upload_url?: string
   fields?: Record<string, string>
   range?: number[]
@@ -20,7 +21,13 @@ export interface PostRequest {
   file_name: string
   file_size: number
   tool: "115Post"
-  stage: "prepare" | "init" | "challenge" | "status" | "cancel"
+  stage:
+    | "prepare"
+    | "init"
+    | "challenge"
+    | "status"
+    | "resume"
+    | "cancel"
   session?: string
   sha1: string
   pre_sha1: string
@@ -34,6 +41,11 @@ export interface PostDependencies {
   control: (request: PostRequest) => Promise<PostState>
   send?: typeof fetch
   delay?: () => Promise<void>
+  /**
+   * Safety margin in milliseconds subtracted from the server-signed policy
+   * deadline before a stalled POST is aborted and retried via resume.
+   */
+  stallMarginMs?: number
   /**
    * Optional i18n resolver for home.upload.* message keys. Absent in tests
    * and non-app contexts; the English fallback keeps every message usable.
@@ -66,7 +78,7 @@ export async function upload115Post(
       msg(
         deps.tr,
         "home.upload.post_limit",
-        "115 direct upload is a single POST without resume and supports 1 byte to 4 GiB per file. Larger files need the 115 official client; this site will not relay them through its server.",
+        "115 direct upload supports 1 byte to 4 GiB per file; a stalled transfer is retried up to twice with fresh credentials. Larger files need the 115 official client; this site will not relay them through its server.",
       ),
     )
   const controller = new AbortController()
@@ -75,6 +87,9 @@ export async function upload115Post(
   const delay =
     deps.delay ??
     (() => new Promise<void>((resolve) => setTimeout(resolve, 1000)))
+  // Across all POST attempts: how many left and which OSS host they targeted.
+  let postTries = 0
+  let lastHost = ""
   let request = attempts.get(file)?.get(uploadPath)
   let state: PostState | undefined
   const check = async (stage: "status" | "cancel") => {
@@ -170,58 +185,97 @@ export async function upload115Post(
         }
       }
       if (state.stage === "upload" && !controller.signal.aborted) {
-        const endpoint = new URL(state.upload_url!)
-        if (
-          endpoint.protocol !== "https:" ||
-          !/^[a-z0-9-]+\.oss-[a-z0-9-]+\.aliyuncs\.com$/.test(
-            endpoint.hostname,
-          ) ||
-          endpoint.port ||
-          endpoint.username ||
-          endpoint.password ||
-          endpoint.search ||
-          endpoint.hash ||
-          !state.fields ||
-          "file" in state.fields
-        )
-          throw new Error(
-            msg(deps.tr, "home.upload.post_invalid_capability", "Invalid 115 POST capability"),
+        const margin = deps.stallMarginMs ?? 5000
+        // The server clamps the signing window to 5 minutes; a POST still
+        // running at the deadline cannot succeed, so abort and re-sign via
+        // resume instead of hanging on an opaque request for an hour.
+        while (!controller.signal.aborted) {
+          const endpoint = new URL(state.upload_url!)
+          if (
+            endpoint.protocol !== "https:" ||
+            !/^[a-z0-9-]+\.oss-[a-z0-9-]+\.aliyuncs\.com$/.test(
+              endpoint.hostname,
+            ) ||
+            endpoint.port ||
+            endpoint.username ||
+            endpoint.password ||
+            endpoint.search ||
+            endpoint.hash ||
+            !state.fields ||
+            "file" in state.fields
           )
-        const form = new FormData()
-        for (const [key, value] of Object.entries(state.fields))
-          form.append(key, value)
-        form.append("file", file)
-        setUpload("status", "uploading")
-        setUpload("indeterminate", true)
-        setUpload("progress", 0)
-        setUpload(
-          "msg",
-          msg(
-            deps.tr,
-            "home.upload.post_uploading",
-            "Uploading directly to 115 storage: your browser sends the file to 115, not through this server. Browser security hides the transfer percentage, so keep this page open; the result is verified with 115 afterwards.",
-          ),
-        )
-        // 60 minutes covers a 4 GiB single POST at ~1.2 MB/s sustained. The
-        // confirm stage reconciles the real 115 state after any abort, so a
-        // timeout never fabricates a failure by itself.
-        const timer = setTimeout(() => controller.abort(), 3600000)
-        try {
-          // redirect must stay "follow" (the default): Chrome rejects a no-cors
-          // fetch that sets redirect:"error" synchronously, so the OSS POST would
-          // never leave the browser. The validated https aliyuncs endpoint plus
-          // the opaque response keep the transport contained.
-          await (deps.send ?? fetch)(endpoint.href, {
-            method: "POST",
-            mode: "no-cors",
-            credentials: "omit",
-            body: form,
-            signal: controller.signal,
-          })
-        } catch {
-          // Opaque, rejected and timed-out requests are all unconfirmed.
-        } finally {
-          clearTimeout(timer)
+            throw new Error(
+              msg(deps.tr, "home.upload.post_invalid_capability", "Invalid 115 POST capability"),
+            )
+          lastHost = endpoint.hostname
+          const form = new FormData()
+          for (const [key, value] of Object.entries(state.fields))
+            form.append(key, value)
+          form.append("file", file)
+          setUpload("status", "uploading")
+          setUpload("indeterminate", true)
+          setUpload("progress", 0)
+          setUpload(
+            "msg",
+            msg(
+              deps.tr,
+              "home.upload.post_uploading",
+              "Uploading directly to 115 storage: your browser sends the file to 115, not through this server. Browser security hides the transfer percentage, so keep this page open; the result is verified with 115 afterwards.",
+            ),
+          )
+          postTries++
+          const postAbort = new AbortController()
+          const onUserCancel = () => postAbort.abort()
+          controller.signal.addEventListener("abort", onUserCancel)
+          const deadlineMs =
+            (state.deadline && state.deadline > 0
+              ? state.deadline * 1000
+              : Date.now() + 290000) - margin
+          let stalled = false
+          const timer = setTimeout(
+            () => {
+              stalled = true
+              postAbort.abort()
+            },
+            Math.max(deadlineMs - Date.now(), 1000),
+          )
+          let sendFailed = false
+          try {
+            // redirect must stay "follow" (the default): Chrome rejects a no-cors
+            // fetch that sets redirect:"error" synchronously, so the OSS POST would
+            // never leave the browser. The validated https aliyuncs endpoint plus
+            // the opaque response keep the transport contained.
+            await (deps.send ?? fetch)(endpoint.href, {
+              method: "POST",
+              mode: "no-cors",
+              credentials: "omit",
+              body: form,
+              signal: postAbort.signal,
+            })
+          } catch {
+            sendFailed = true
+          } finally {
+            clearTimeout(timer)
+            controller.signal.removeEventListener("abort", onUserCancel)
+          }
+          if (controller.signal.aborted) break
+          // Reconcile once before deciding: the opaque POST may have landed.
+          state = await check("status")
+          if (state.stage === "confirmed" && state.file_id) return undefined
+          if (!(stalled || sendFailed)) break
+          if (postTries > 2) break // resume budget (two re-signs) exhausted
+          setUpload(
+            "msg",
+            msg(
+              deps.tr,
+              "home.upload.post_stall_retry",
+              "115 direct transfer stalled; retrying with fresh credentials ({n}/2)...",
+            ).replace("{n}", String(postTries)),
+          )
+          // A refused resume surfaces the backend's real reason.
+          state = await deps.control({ ...request!, stage: "resume" })
+          if (state.stage !== "upload" || !state.upload_url || !state.fields)
+            break
         }
       }
     }
@@ -238,7 +292,18 @@ export async function upload115Post(
       }
       state = await check("cancel")
     }
-    if (state.stage !== "confirmed" || !state.file_id)
+    if (state.stage !== "confirmed" || !state.file_id) {
+      if (postTries > 2 && lastHost) {
+        throw new Error(
+          msg(
+            deps.tr,
+            "home.upload.post_stall_failed",
+            "115 direct transfer kept stalling ({n} attempts). The browser could not push the file to {host} in time. If a proxy is active, route *.aliyuncs.com directly, then retry.",
+          )
+            .replace("{n}", String(postTries))
+            .replace("{host}", lastHost),
+        )
+      }
       throw new Error(
         msg(
           deps.tr,
@@ -246,6 +311,7 @@ export async function upload115Post(
           "115 registration not confirmed. Retry only re-checks the status; data that 115 did not register cannot be cleaned up here.",
         ),
       )
+    }
     return undefined
   } finally {
     setUpload("cancel", undefined)

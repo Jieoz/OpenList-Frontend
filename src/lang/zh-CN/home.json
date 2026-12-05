@@ -319,7 +319,7 @@
     "cancel": "取消",
     "sidecars": "生成传输种子附属文件",
     "sidecars_hint": "附属文件默认禁用，并在每次上传完成后生成。",
-    "post_limit": "115 直传为一次性 POST、不支持断点续传，单文件支持 1 字节至 4 GiB。更大的文件请使用 115 官方客户端上传；本站不会将大文件转为服务器中转。",
+    "post_limit": "115 直传支持 1 字节到 4 GiB 的单文件；传输停滞时最多两次用新凭证重试。更大的文件请使用 115 官方客户端；本站不会经服务器中转。",
     "post_sidecars": "115 POST 上传不支持生成传输种子附属文件；不做代理回退",
     "post_uploading": "正在直传 115 存储：文件由浏览器直接发往 115，不经过本站服务器。浏览器安全机制下无法显示传输百分比，请保持页面打开；完成后会自动向 115 校验结果。",
     "post_confirming": "正在向 115 校验上传结果（无传输百分比）…",
@@ -327,7 +327,9 @@
     "post_cancelled": "上传初始化前已取消",
     "post_prepare_failed": "115 预检失败，上传未开始；预检可重试。",
     "post_invalid_challenge": "115 挑战区间无效",
-    "post_invalid_capability": "115 直传能力数据无效"
+    "post_invalid_capability": "115 直传能力数据无效",
+    "post_stall_retry": "115 直传停滞，正在用新凭证重试（{n}/2）……",
+    "post_stall_failed": "115 直传持续停滞（{n} 次尝试）。浏览器未能及时把文件推送到 {host}。如开启了代理，请将 *.aliyuncs.com 设为直连后重试。"
   },
   "local_settings": {
     "aria2_rpc_url": "Aria2 RPC 链接",

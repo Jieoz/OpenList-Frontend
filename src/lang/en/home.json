@@ -319,7 +319,7 @@
     "cancel": "Cancel",
     "sidecars": "Generate transfer seed sidecars",
     "sidecars_hint": "Sidecars are disabled by default and generated after each upload completes.",
-    "post_limit": "115 direct upload is a single POST without resume and supports 1 byte to 4 GiB per file. Larger files need the 115 official client; this site will not relay them through its server.",
+    "post_limit": "115 direct upload supports 1 byte to 4 GiB per file; a stalled transfer is retried up to twice with fresh credentials. Larger files need the 115 official client; this site will not relay them through its server.",
     "post_sidecars": "115 POST upload does not support sidecar generation; no proxy fallback",
     "post_uploading": "Uploading directly to 115 storage: your browser sends the file to 115, not through this server. Browser security hides the transfer percentage, so keep this page open; the result is verified with 115 afterwards.",
     "post_confirming": "Verifying the upload result with 115 (no transfer percentage available)...",
@@ -327,7 +327,9 @@
     "post_cancelled": "Cancelled before upload initialization",
     "post_prepare_failed": "115 preparation failed; no upload started, preparation may be retried",
     "post_invalid_challenge": "Invalid 115 hash challenge range",
-    "post_invalid_capability": "Invalid 115 POST capability"
+    "post_invalid_capability": "Invalid 115 POST capability",
+    "post_stall_retry": "115 direct transfer stalled; retrying with fresh credentials ({n}/2)...",
+    "post_stall_failed": "115 direct transfer kept stalling ({n} attempts). The browser could not push the file to {host} in time. If a proxy is active, route *.aliyuncs.com directly, then retry."
   },
   "local_settings": {
     "aria2_rpc_url": "Aria2 RPC URL",
