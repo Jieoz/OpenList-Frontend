@@ -185,7 +185,9 @@ extract_i18n_tarball() {
     else
         log_info "Downloading i18n.tar.gz from GitHub..."
         if curl -fL -o "i18n.tar.gz" "$i18n_file_url"; then
-            if tar -xzf i18n.tar.gz -C src/lang; then
+            # --skip-old-files: locales committed in this repo (fork-owned
+            # upload-message keys) must not be clobbered by the tarball.
+            if tar --skip-old-files -xzf i18n.tar.gz -C src/lang; then
                 log_info "i18n files extracted to src/lang/"
                 return 0
             else
