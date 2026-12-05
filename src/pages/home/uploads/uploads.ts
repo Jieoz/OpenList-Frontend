@@ -18,7 +18,7 @@ type Uploader = {
 // 的存储返回 data:null，前端 multipart 自动回退到流式上传。
 const AllUploads: Uploader[] = [
   {
-    name: "115 POST (64 MiB)",
+    name: "115 POST (4 GiB)",
     upload: Post115Upload,
     available: () => objStore.direct_upload_tools?.includes("115Post") || false,
   },
@@ -55,6 +55,6 @@ export const getEffectiveUploader = (
   current: Pick<Uploader, "name" | "upload">,
   sidecars: boolean,
 ) =>
-  sidecars && current.name !== "115 POST (64 MiB)"
+  sidecars && current.name !== "115 POST (4 GiB)"
     ? uploaders.find((u) => u.name === "Stream")!
     : current

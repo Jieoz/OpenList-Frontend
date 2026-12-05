@@ -2,6 +2,7 @@ import { Upload, SetUpload } from "./types"
 import { r, pathDir } from "~/utils"
 import { calculateHash } from "./util"
 import { upload115Post, type PostState } from "./post"
+import { resolveTemplate } from "~/hooks/useT"
 
 export const Post115Upload: Upload = async (
   uploadPath,
@@ -14,9 +15,11 @@ export const Post115Upload: Upload = async (
 ) => {
   if (seedOptions?.formats.length)
     throw new Error(
-      "115 POST does not support sidecar generation; no proxy fallback",
+      resolveTemplate?.("home.upload.post_sidecars") ??
+        "115 POST upload does not support sidecar generation; no proxy fallback",
     )
   return upload115Post(uploadPath, file, setUpload, {
+    tr: (key) => resolveTemplate?.(key),
     hash: (blob, progress) =>
       calculateHash(
         blob instanceof File ? blob : new File([blob], "hash-range"),

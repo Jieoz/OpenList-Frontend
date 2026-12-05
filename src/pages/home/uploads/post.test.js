@@ -230,8 +230,8 @@ test("oversize and malicious ranges never upload or proxy", async () => {
     send: async () => assert.fail("must not send"),
   }
   await assert.rejects(
-    mod.upload115Post("/f/big", { size: 67108865 }, () => {}, deps),
-    /64 MiB/,
+    mod.upload115Post("/f/big", { size: 4294967297 }, () => {}, deps),
+    /4 GiB/,
   )
   assert.equal(calls, 0)
   await assert.rejects(

@@ -18,6 +18,11 @@ const resolveTranslation = (
 
   return template
 }
+// Non-hook resolver for plain .ts modules (no reactive context required).
+// Returns undefined when the dictionary has not loaded yet or the key is
+// missing; callers decide their own fallback.
+export const resolveTemplate = resolveTranslation
+
 export const useT = () => {
   return (
     key: string,

@@ -47,12 +47,12 @@ test("115 tool is advertised only by 115 and sidecars cannot silently switch to 
     "./direct": { HttpDirectUpload() {}, Post115Upload() {} },
   })
   assert.equal(
-    m.getUploads().some((x) => x.name === "115 POST (64 MiB)"),
+    m.getUploads().some((x) => x.name === "115 POST (4 GiB)"),
     false,
   )
   store.direct_upload_tools = ["115Post"]
   const available = m.getUploads()
-  const current = available.find((x) => x.name === "115 POST (64 MiB)")
+  const current = available.find((x) => x.name === "115 POST (4 GiB)")
   assert.ok(current, "115 tool missing from existing uploader list")
   assert.equal(
     m.getEffectiveUploader(available, current, true),
@@ -61,7 +61,7 @@ test("115 tool is advertised only by 115 and sidecars cannot silently switch to 
   )
   store.direct_upload_tools = ["HttpDirect"]
   assert.equal(
-    m.getUploads().some((x) => x.name === "115 POST (64 MiB)"),
+    m.getUploads().some((x) => x.name === "115 POST (4 GiB)"),
     false,
   )
   assert.equal(

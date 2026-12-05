@@ -34,12 +34,26 @@ export interface PostDependencies {
   control: (request: PostRequest) => Promise<PostState>
   send?: typeof fetch
   delay?: () => Promise<void>
+  /**
+   * Optional i18n resolver for home.upload.* message keys. Absent in tests
+   * and non-app contexts; the English fallback keeps every message usable.
+   */
+  tr?: (key: string) => string | undefined
 }
 
 // Weak references retain metadata, never policies or file bytes, for status-only retries.
 const attempts = new WeakMap<File, Map<string, PostRequest>>()
-const unconfirmed =
-  "115 registration not confirmed. Retry checks status only; unregistered OSS data cannot be cleaned up here."
+
+// Messages resolve through the injected i18n translator when present, so the
+// UI language applies; the English fallback keeps tests and tooling working.
+const msg = (
+  tr: PostDependencies["tr"],
+  key: string,
+  en: string,
+): string => {
+  const v = tr?.(key)
+  return typeof v === "string" && v.length > 0 ? v : en
+}
 
 export async function upload115Post(
   uploadPath: string,
@@ -47,8 +61,14 @@ export async function upload115Post(
   setUpload: SetUpload,
   deps: PostDependencies,
 ): Promise<undefined> {
-  if (file.size < 1 || file.size > 67108864)
-    throw new Error("115 POST supports 1 byte to 64 MiB; no proxy fallback")
+  if (file.size < 1 || file.size > 4294967296)
+    throw new Error(
+      msg(
+        deps.tr,
+        "home.upload.post_limit",
+        "115 direct upload is a single POST without resume and supports 1 byte to 4 GiB per file. Larger files need the 115 official client; this site will not relay them through its server.",
+      ),
+    )
   const controller = new AbortController()
   setUpload("cancel", () => controller.abort())
   setUpload("speed", 0)
@@ -62,7 +82,11 @@ export async function upload115Post(
     setUpload("indeterminate", true)
     setUpload(
       "msg",
-      "Confirming registration in 115 (no transfer percentage available)",
+      msg(
+        deps.tr,
+        "home.upload.post_confirming",
+        "Verifying the upload result with 115 (no transfer percentage available)...",
+      ),
     )
     return deps.control({ ...request!, stage })
   }
@@ -77,7 +101,9 @@ export async function upload115Post(
         const full = await deps.hash(file, (p) => setUpload("progress", p))
         const prefix = await deps.hash(file.slice(0, 131072))
         if (controller.signal.aborted)
-          throw new Error("Cancelled before upload initialization")
+          throw new Error(
+          msg(deps.tr, "home.upload.post_cancelled", "Cancelled before upload initialization"),
+        )
         const cut = uploadPath.lastIndexOf("/")
         request = {
           path: uploadPath.slice(0, cut) || "/",
@@ -96,7 +122,11 @@ export async function upload115Post(
       state = await deps.control({ ...request, stage: "prepare" })
       if (!state.session)
         throw new Error(
-          "115 preparation failed; no upload started, preparation may be retried",
+          msg(
+            deps.tr,
+            "home.upload.post_prepare_failed",
+            "115 preparation failed; no upload started, preparation may be retried",
+          ),
         )
       request.session = state.session
       // Persist recovery handle before the first possible external mutation.
@@ -115,7 +145,13 @@ export async function upload115Post(
           range[1] < range[0] ||
           range[1] >= file.size
         )
-          throw new Error("Invalid 115 hash challenge range")
+          throw new Error(
+            msg(
+              deps.tr,
+              "home.upload.post_invalid_challenge",
+              "Invalid 115 hash challenge range",
+            ),
+          )
         const digest = await deps.hash(
           file.slice(range[0], range[1] + 1),
           (p) => setUpload("progress", p),
@@ -148,7 +184,9 @@ export async function upload115Post(
           !state.fields ||
           "file" in state.fields
         )
-          throw new Error("Invalid 115 POST capability")
+          throw new Error(
+            msg(deps.tr, "home.upload.post_invalid_capability", "Invalid 115 POST capability"),
+          )
         const form = new FormData()
         for (const [key, value] of Object.entries(state.fields))
           form.append(key, value)
@@ -158,9 +196,16 @@ export async function upload115Post(
         setUpload("progress", 0)
         setUpload(
           "msg",
-          "Uploading directly to 115; transport progress is unavailable",
+          msg(
+            deps.tr,
+            "home.upload.post_uploading",
+            "Uploading directly to 115 storage: your browser sends the file to 115, not through this server. Browser security hides the transfer percentage, so keep this page open; the result is verified with 115 afterwards.",
+          ),
         )
-        const timer = setTimeout(() => controller.abort(), 300000)
+        // 60 minutes covers a 4 GiB single POST at ~1.2 MB/s sustained. The
+        // confirm stage reconciles the real 115 state after any abort, so a
+        // timeout never fabricates a failure by itself.
+        const timer = setTimeout(() => controller.abort(), 3600000)
         try {
           // redirect must stay "follow" (the default): Chrome rejects a no-cors
           // fetch that sets redirect:"error" synchronously, so the OSS POST would
@@ -194,7 +239,13 @@ export async function upload115Post(
       state = await check("cancel")
     }
     if (state.stage !== "confirmed" || !state.file_id)
-      throw new Error(unconfirmed)
+      throw new Error(
+        msg(
+          deps.tr,
+          "home.upload.post_unconfirmed",
+          "115 registration not confirmed. Retry only re-checks the status; data that 115 did not register cannot be cleaned up here.",
+        ),
+      )
     return undefined
   } finally {
     setUpload("cancel", undefined)

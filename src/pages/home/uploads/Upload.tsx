@@ -152,7 +152,7 @@ const Upload = () => {
   const asTaskUnsupported = () =>
     sidecars().length > 0 ||
     effectiveUploader()?.name === "Multipart" ||
-    effectiveUploader()?.name === "115 POST (64 MiB)"
+    effectiveUploader()?.name === "115 POST (4 GiB)"
   const retryFile = (path: string) => {
     const file = fileMap.get(path)
     if (!file) return
