@@ -74,7 +74,7 @@ const UploadFile = (props: UploadFileProps & { onRetry?: () => void }) => {
           </Show>
           <Show when={props.cancel}>
             <Button compact size="xs" onClick={() => props.cancel?.()}>
-              Cancel / check 115
+              {t("home.upload.cancel")}
             </Button>
           </Show>
           <Text color="$neutral11">{getFileSize(props.size)}</Text>

@@ -316,6 +316,7 @@
     "back": "Back to Upload",
     "clear_done": "Clear Done",
     "retry": "Retry",
+    "cancel": "Cancel",
     "sidecars": "Generate transfer seed sidecars",
     "sidecars_hint": "Sidecars are disabled by default and generated after each upload completes.",
     "post_limit": "115 direct upload is a single POST without resume and supports 1 byte to 4 GiB per file. Larger files need the 115 official client; this site will not relay them through its server.",
